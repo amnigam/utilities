@@ -27,7 +27,47 @@ List one hostname or URL per line. A hostname starts at its HTTPS home page. A f
 
 Crawling follows links breadth-first, up to two hops and 30 page visits per starting URL by default. The starting page is depth zero. Two hops cover a common path from a home page to a section and then to an intake form. Use `--depth` or `--max-pages` to change the limits. Each crawl stays on its starting hostname and port, with standard HTTP and HTTPS ports treated as equivalent. Enter the canonical hostname explicitly when a site redirects between hostnames such as `example.com` and `www.example.com`. Normal page assets can still load from CDNs and other hosts.
 
-Use `--screenshots --out-dir /path/to/reports` to save one full-page PNG per upload hit. Each run creates a directory with `report.html`, `report.json`, and, when enabled, a `screenshots/` directory. The HTML report links to the PNGs. The JSON includes the requested URL, final URL, HTTP status, source page, crawl depth, evidence, and any errors or crawl limits.
+## Command-line help
+
+Run the examples from `scripts/upload-inventory/`. Choose exactly one input flag, `--url` or `--domains-file`. To show the help in your terminal, run `python upload_inventory.py --help`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--url URL` | One input required | Starts at an explicit `http://` or `https://` URL. |
+| `--domains-file FILE` | One input required | Reads one hostname or URL per line from a text file. |
+| `--crawl` | Off | Follows links within each starting hostname and port. With crawling off, the script checks only the starting page for each entry. |
+| `--depth N` | `2` | Sets the maximum number of link hops when crawling. `0` checks the starting page only, even with `--crawl`. |
+| `--max-pages N` | `30` | Caps page visits per starting URL, including the starting page. The minimum is `1`. |
+| `--screenshots` | Off | Saves a full-page PNG for each page flagged as `upload_control` or `possible_upload_control`. |
+| `--out-dir DIR` | `upload-reports` in the current directory | Sets the parent directory for the timestamped run folder. |
+| `--timeout-ms N` | `15000` | Sets the time limit in milliseconds for each navigation to reach DOM ready and for each screenshot capture. The minimum is `1`. |
+| `--settle-ms N` | `750` | Waits this many milliseconds after the DOM is ready before inspecting it. Increase it for late-rendered controls or set it to `0` to skip the extra wait. |
+| `--delay-ms N` | `250` | Pauses this many milliseconds between page visits, including between starting URLs in a list. Set it to `0` to skip the pause. |
+| `--chromium FILE` | Automatic browser selection | Uses a specific Chromium executable. Automatic selection tries Playwright's Chromium first, then `chromium` or `chromium-browser` on your executable search path. |
+| `-h`, `--help` | On request | Prints the command-line help and exits. |
+
+For a batch scan, save your starting hosts or URLs in `domains.txt`.
+
+```text
+# Starting points for the scan
+support.example.com
+https://careers.example.com/apply
+```
+
+This command crawls the list with custom limits, saves screenshots, and uses an explicitly selected Chromium executable.
+
+```sh
+python upload_inventory.py \
+  --domains-file domains.txt \
+  --crawl --depth 2 --max-pages 20 \
+  --screenshots --out-dir ./upload-reports \
+  --timeout-ms 20000 --settle-ms 1500 --delay-ms 500 \
+  --chromium /usr/bin/chromium
+```
+
+For one starting page, replace `--domains-file domains.txt` with `--url https://support.example.com/contact`. Omit `--crawl` for a single-page check, and omit `--chromium` to use automatic browser selection.
+
+Each run prints its output directory and writes `report.html`, `report.json`, and, when enabled, a `screenshots/` directory. The HTML report links to the PNGs. The JSON includes the requested URL, final URL, HTTP status, source page, crawl depth, evidence, and any errors or crawl limits.
 
 ## Result types
 
