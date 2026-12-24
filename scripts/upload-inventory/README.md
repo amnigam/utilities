@@ -29,11 +29,32 @@ Crawling follows links breadth-first, up to two hops and 30 page visits per star
 
 Use `--screenshots --out-dir /path/to/reports` to save one full-page PNG per upload hit. Each run creates a directory with `report.html`, `report.json`, and, when enabled, a `screenshots/` directory. The HTML report links to the PNGs. The JSON includes the requested URL, final URL, HTTP status, source page, crawl depth, evidence, and any errors or crawl limits.
 
-## Read the results
+## Result types
 
-- **Upload control** means the browser found an enabled file input with a visible control or label.
-- **Possible upload control** includes hidden or disabled file inputs, multipart forms, visible text suggesting upload, drop, or paste, and inline references to file-picking or file-handling APIs. Review the evidence to confirm how the control is used.
-- **Sign-in required**, **likely sign-in**, and **access denied** report explicit HTTP status or a sign-in heuristic. Scan errors and blocked redirects have their own results.
+Each URL gets one primary status. The table uses the exact values from `report.json`. The HTML report displays those same labels with spaces.
+
+| Status | Definition |
+| --- | --- |
+| `upload_control` | An enabled file input was visible or had a visible associated label. |
+| `possible_upload_control` | The page had a clue such as a hidden or disabled file input, a multipart form, upload or drop-zone text, or an inline reference to a file picker or file-handling API. |
+| `no_upload_signal` | The scanner inspected the rendered page and found no upload signals. |
+| `sign_in_required` | The server returned HTTP `401 Unauthorized`. |
+| `likely_sign_in` | The scanner recognized a sign-in URL or page pattern. This can occur with an HTTP `200` response or a blocked redirect to a sign-in URL. |
+| `access_denied` | The server returned HTTP `403 Forbidden`. |
+| `navigation_blocked` | The scanner blocked a navigation under its scope or request rules, for example a redirect to a different hostname. |
+| `http_error` | The server returned another HTTP error, such as `404 Not Found` or `500 Internal Server Error`. |
+| `scan_error` | The browser encountered a scan error, such as a navigation timeout. |
+| `inspection_incomplete` | A frame inspection failed and the scanner found no upload signals in the content it could inspect. |
+| `non_html` | The scanner had no eligible HTML document to inspect, for example when the URL returned JSON. |
+
+## How to read a report
+
+1. **Check coverage first.** Use the seed URL, link depth, and page limit to see what the crawl could reach. The `crawl_limits` section lists seeds that hit the page cap with discovered URLs still queued.
+2. **Check where the browser landed.** Compare the requested URL, final URL, and HTTP status. For `likely_sign_in`, check the destination or page title before treating the page as gated. For a blocked navigation, check the blocked destination and scan its canonical hostname directly if that hostname is in scope.
+3. **Review upload evidence.** Start with `upload_control` to locate the file input or its label. For `possible_upload_control`, check the evidence and any screenshot to see whether the clue belongs to a usable control. The frame URL helps locate controls embedded in the page.
+4. **Follow up on gaps.** Read the error notes for `scan_error` and `inspection_incomplete`. A longer `--settle-ms` can help with late-rendering controls. Treat `no_upload_signal` as an observation about the rendered page during that scan.
+
+## Scan coverage
 
 The scan uses a fresh browser context for each page. It follows ordinary links and inspects in-scope frames and open shadow roots. It stays at the page-load stage, with no button clicks, file selection, or form submission. Non-read HTTP methods, WebSockets, service workers, and document downloads are blocked or disabled.
 
